@@ -68,7 +68,7 @@ Kiểm tra: `source /opt/ros/jazzy/setup.bash && ros2 --help`.
 ## 3. Cài các gói cho dự án
 
 ```bash
-sudo apt install -y git gh \
+sudo apt install -y git unzip \
   ros-jazzy-ros-gz ros-jazzy-gz-ros2-control \
   ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-ros2controlcli \
   ros-jazzy-xacro ros-jazzy-joint-state-publisher-gui ros-jazzy-teleop-twist-keyboard
@@ -87,14 +87,30 @@ sudo apt install -y git gh \
 
 ## 4. Tải code và build
 
+Repo là public, nên máy nào cũng tải được mà không cần tài khoản GitHub. Chọn một trong hai cách:
+
+**Cách A: git clone (nên dùng, sau này `git pull` để cập nhật)**
+
 ```bash
-# Repo là private: đăng nhập GitHub trước
-# (GitHub.com -> HTTPS -> Yes -> Login with a web browser, nhập mã tại https://github.com/login/device)
-gh auth login
 git config --global core.autocrlf input
+git clone https://github.com/mikebeolt-coder/xe_tu_hanh.git ~/xe_tu_hanh_ws
+```
 
-gh repo clone mikebeolt-coder/xe_tu_hanh ~/xe_tu_hanh_ws
+**Cách B: tải file zip (không cần git)**
 
+```bash
+cd ~
+wget https://github.com/mikebeolt-coder/xe_tu_hanh/archive/refs/heads/main.zip -O xe_tu_hanh.zip
+unzip xe_tu_hanh.zip
+mv xe_tu_hanh-main ~/xe_tu_hanh_ws
+rm xe_tu_hanh.zip
+```
+
+Bản zip không có lịch sử git, nên không dùng được `git pull` / `git push`.
+
+Sau khi tải, cài gói phụ thuộc và build:
+
+```bash
 sudo rosdep init        # chỉ chạy một lần trên mỗi máy
 rosdep update
 cd ~/xe_tu_hanh_ws
@@ -175,7 +191,8 @@ Góc lái tương đương: δ = atan(L·ω / v), với L = 0,26 m. Bán kính q
 | --- | --- |
 | `Unable to locate package ros-jazzy-...` | Làm lại phần thêm kho gói ở bước 2, rồi `sudo apt update` |
 | `rosdep init`: `default sources list file already exists` | Bỏ qua, chạy tiếp `rosdep update` |
-| `gh repo clone` báo không tìm thấy repo | Repo private: `gh auth status` để xem tài khoản, đăng nhập lại bằng `mikebeolt-coder` hoặc mời tài khoản kia vào repo |
+| `git clone` báo `Repository not found` | Kiểm tra lại đường dẫn `https://github.com/mikebeolt-coder/xe_tu_hanh.git` |
+| `git push` báo `Permission denied` hoặc hỏi mật khẩu | Cần đăng nhập tài khoản có quyền ghi (xem phần Cập nhật code) |
 | `Package 'xe_tu_hanh_description' not found` | `source ~/xe_tu_hanh_ws/install/setup.bash` |
 | Lỗi `'python3\r'` hoặc lỗi cú pháp lạ khi chạy launch | File bị CRLF do sửa trên Windows: `find ~/xe_tu_hanh_ws/src -type f \( -name '*.py' -o -name '*.yaml' -o -name '*.xacro' \) -exec sed -i 's/\r$//' {} +` |
 | `Failed to load system plugin [gz_ros2_control-system]` | `sudo apt install ros-jazzy-gz-ros2-control` |
@@ -191,8 +208,20 @@ Nên sửa code ngay trong Ubuntu (ví dụ `code ~/xe_tu_hanh_ws` để mở VS
 
 ## Cập nhật code
 
+Lấy bản mới nhất (máy nào cũng làm được, không cần đăng nhập):
+
 ```bash
 cd ~/xe_tu_hanh_ws
-git pull && colcon build --symlink-install      # lấy bản mới
-git add . && git commit -m "mô tả thay đổi" && git push   # đẩy thay đổi lên
+git pull && colcon build --symlink-install
 ```
+
+Đẩy thay đổi lên GitHub: chỉ chủ repo (hoặc người được mời làm collaborator) mới làm được, và phải đăng nhập GitHub một lần trên máy đó:
+
+```bash
+sudo apt install -y gh
+gh auth login      # GitHub.com -> HTTPS -> Yes -> Login with a web browser, nhập mã tại https://github.com/login/device
+cd ~/xe_tu_hanh_ws
+git add . && git commit -m "mô tả thay đổi" && git push
+```
+
+Người khác muốn đóng góp thì fork repo trên GitHub rồi gửi pull request.
