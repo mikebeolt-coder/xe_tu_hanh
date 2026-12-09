@@ -1,0 +1,35 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    ackermann_steering_controller:
+      type: ackermann_steering_controller/AckermannSteeringController
+
+ackermann_steering_controller:
+  ros__parameters:
+    use_sim_time: true
+    # Xe lái bánh trước, kéo bằng bánh sau
+    front_steering: true
+    traction_joints_names: [rear_right_wheel_joint, rear_left_wheel_joint]
+    steering_joints_names: [front_right_steer_joint, front_left_steer_joint]
+
+    # Hình học xe (m)
+    wheelbase: 0.26
+    traction_track_width: 0.17
+    steering_track_width: 0.17
+    traction_wheels_radius: 0.05
+
+    # Odometry: TF odom -> base_footprint (base_footprint là gốc URDF)
+    odom_frame_id: odom
+    base_frame_id: base_footprint
+    enable_odom_tf: true
+    open_loop: false
+    position_feedback: false
+    velocity_rolling_window_size: 10
+
+    # Dừng xe nếu không có lệnh mới trong 0.5 s
+    reference_timeout: 0.5

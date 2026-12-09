@@ -1,0 +1,201 @@
+<?xml version="1.0"?>
+<!-- Xe RC 4WD kiểu Ackermann. X tiến, Y trái, Z lên (REP-103).
+     base_link ở tâm trục sau, ngang tâm bánh. Mesh xuất từ RC_4WD_ROS2.FCStd (đơn vị mm). -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="xe_tu_hanh">
+
+  <xacro:arg name="sim_gz" default="false"/>
+
+  <!-- ===== Tham số (m, kg, rad) ===== -->
+  <xacro:property name="pkg" value="xe_tu_hanh_description"/>
+  <xacro:property name="wheelbase" value="0.26"/>
+  <xacro:property name="track" value="0.17"/>
+  <xacro:property name="wheel_radius" value="0.05"/>
+  <xacro:property name="wheel_width" value="0.04"/>
+  <xacro:property name="max_steer" value="${radians(30)}"/>
+  <xacro:property name="mass_total" value="2.5"/>
+  <xacro:property name="mass_wheel" value="0.12"/>
+  <xacro:property name="mass_knuckle" value="0.03"/>
+  <xacro:property name="mass_body" value="${mass_total - 4*mass_wheel - 2*mass_knuckle}"/>
+  <xacro:property name="mm" value="0.001 0.001 0.001"/>
+
+  <!-- ===== Vật liệu cho RViz ===== -->
+  <material name="body_grey"><color rgba="0.55 0.58 0.62 1.0"/></material>
+  <material name="tyre_black"><color rgba="0.12 0.12 0.12 1.0"/></material>
+  <material name="knuckle_orange"><color rgba="0.95 0.55 0.15 1.0"/></material>
+
+  <!-- ===== Macro quán tính ===== -->
+  <xacro:macro name="box_inertia" params="m x y z *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0"
+               iyy="${m*(x*x+z*z)/12}" iyz="0" izz="${m*(x*x+y*y)/12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- Trụ có trục dọc Y (bánh xe) -->
+  <xacro:macro name="wheel_inertia" params="m r h">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
+               iyy="${m*r*r/2}" iyz="0" izz="${m*(3*r*r+h*h)/12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- ===== base_footprint / base_link ===== -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://${pkg}/meshes/base_link.stl" scale="${mm}"/></geometry>
+      <material name="body_grey"/>
+    </visual>
+    <!-- Khung + cầu (hẹp để không chạm bánh) -->
+    <collision>
+      <origin xyz="0.13 0 0.018" rpy="0 0 0"/>
+      <geometry><box size="0.50 0.12 0.084"/></geometry>
+    </collision>
+    <!-- Đế trên + hộp bo mạch -->
+    <collision>
+      <origin xyz="0.13 0 0.09" rpy="0 0 0"/>
+      <geometry><box size="0.36 0.23 0.05"/></geometry>
+    </collision>
+    <xacro:box_inertia m="${mass_body}" x="0.40" y="0.18" z="0.12">
+      <origin xyz="0.13 0 0.04" rpy="0 0 0"/>
+    </xacro:box_inertia>
+  </link>
+
+  <!-- ===== Bánh xe ===== -->
+  <xacro:macro name="wheel_link" params="name">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://${pkg}/meshes/wheel.stl" scale="${mm}"/></geometry>
+        <material name="tyre_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <xacro:wheel_inertia m="${mass_wheel}" r="${wheel_radius}" h="${wheel_width}"/>
+    </link>
+    <gazebo reference="${name}">
+      <collision>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction>
+        </surface>
+      </collision>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- Bánh sau: quay liên tục, gắn thẳng vào base_link -->
+  <xacro:macro name="rear_wheel" params="side y">
+    <xacro:wheel_link name="rear_${side}_wheel_link"/>
+    <joint name="rear_${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="rear_${side}_wheel_link"/>
+      <origin xyz="0 ${y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.001" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Bánh trước: khớp lái (Z, ±30°) rồi đến khớp bánh (Y) -->
+  <xacro:macro name="front_wheel" params="side y">
+    <link name="front_${side}_steer_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://${pkg}/meshes/front_${side}_steer.stl" scale="${mm}"/></geometry>
+        <material name="knuckle_orange"/>
+      </visual>
+      <xacro:box_inertia m="${mass_knuckle}" x="0.02" y="0.01" z="0.04">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:box_inertia>
+    </link>
+    <joint name="front_${side}_steer_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="front_${side}_steer_link"/>
+      <origin xyz="${wheelbase} ${y} 0" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-max_steer}" upper="${max_steer}" effort="5.0" velocity="4.0"/>
+      <dynamics damping="0.05" friction="0.0"/>
+    </joint>
+
+    <xacro:wheel_link name="front_${side}_wheel_link"/>
+    <joint name="front_${side}_wheel_joint" type="continuous">
+      <parent link="front_${side}_steer_link"/>
+      <child link="front_${side}_wheel_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.001" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:rear_wheel side="left" y="${track/2}"/>
+  <xacro:rear_wheel side="right" y="${-track/2}"/>
+  <xacro:front_wheel side="left" y="${track/2}"/>
+  <xacro:front_wheel side="right" y="${-track/2}"/>
+
+  <gazebo reference="base_link"><material>Gazebo/Grey</material></gazebo>
+
+  <!-- ===== ros2_control + Gazebo (chỉ khi sim_gz:=true) ===== -->
+  <xacro:if value="$(arg sim_gz)">
+    <ros2_control name="GazeboSimSystem" type="system">
+      <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </hardware>
+      <!-- Bánh sau: điều khiển vận tốc -->
+      <joint name="rear_left_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <joint name="rear_right_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <!-- Khớp lái: điều khiển vị trí -->
+      <joint name="front_left_steer_joint">
+        <command_interface name="position">
+          <param name="min">${-max_steer}</param>
+          <param name="max">${max_steer}</param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <joint name="front_right_steer_joint">
+        <command_interface name="position">
+          <param name="min">${-max_steer}</param>
+          <param name="max">${max_steer}</param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <!-- Bánh trước: lăn tự do, chỉ đọc trạng thái để có TF -->
+      <joint name="front_left_wheel_joint">
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <joint name="front_right_wheel_joint">
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+    </ros2_control>
+
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(find xe_tu_hanh_description)/config/ackermann_controllers.yaml</parameters>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+
+</robot>
