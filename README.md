@@ -1,6 +1,6 @@
-# xe_tu_hanh: mô phỏng xe tự hành Ackermann bằng ROS 2
+# xe_tu_hanh: mô phỏng xe tự hành
 
-Workspace ROS 2 Jazzy cho xe RC 4WD kiểu Ackermann: mô hình URDF dựng từ FreeCAD, hiển thị trong RViz và mô phỏng lái được trong Gazebo Harmonic bằng ros2_control.
+Workspace ROS 2 Jazzy cho xe: mô hình URDF dựng từ FreeCAD, hiển thị trong RViz và mô phỏng lái được trong Gazebo Harmonic bằng ros2_control.
 
 | Thông số xe | Giá trị |
 | --- | --- |
