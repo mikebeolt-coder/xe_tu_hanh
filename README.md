@@ -87,7 +87,7 @@ sudo apt install -y git unzip \
 
 ## 4. Tải code và build
 
-Repo là public, nên máy nào cũng tải được mà không cần tài khoản GitHub. Chọn một trong hai cách:
+Chọn một trong hai cách:
 
 **Cách A: git clone (nên dùng, sau này `git pull` để cập nhật)**
 
